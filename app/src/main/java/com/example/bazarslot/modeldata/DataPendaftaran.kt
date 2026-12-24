@@ -1,0 +1,32 @@
+package com.example.bazarslot.modeldata
+
+/** Data pendaftaran Tenant pada satu lapak, termasuk ringkasan pembayaran. */
+data class PendaftaranDto(
+    val id_pendaftaran: Int = 0,
+    val id_user: Int = 0,
+    val id_event: Int = 0,
+    val id_lapak: Int? = null,
+    val nama_usaha: String = "",
+    val jenis_usaha: String = "",
+    val deskripsi: String? = null,
+    val dokumen: String? = null,
+    val dokumen_url: String? = null,
+    val status: String = "MENUNGGU",
+    val catatan_admin: String? = null,
+    val created_at: String? = null,
+    val updated_at: String? = null,
+    val nama_tenant: String? = null,
+    val email: String? = null,
+    val no_hp: String? = null,
+    val nama_event: String? = null,
+    val tgl_mulai: String? = null,
+    val tgl_selesai: String? = null,
+    val lokasi: String? = null,
+    val kode_lapak: String? = null,
+    val blok: String? = null,
+    val ukuran: String? = null,
+    val biaya_sewa: Int? = null,
+    val jumlah_produk: Int? = null,
+    val id_pembayaran: Int? = null,
+    val status_pembayaran: String? = null,
+)
