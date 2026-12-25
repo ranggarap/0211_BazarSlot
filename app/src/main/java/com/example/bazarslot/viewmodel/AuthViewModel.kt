@@ -8,12 +8,16 @@ import com.example.bazarslot.penyimpanan.TokenStore
 import com.example.bazarslot.modeldata.UserDto
 import com.example.bazarslot.apiservice.KonfigurasiApi
 import com.example.bazarslot.repositori.ApiResult
+import com.example.bazarslot.repositori.PESAN_KONEKSI_SERVER
 import com.example.bazarslot.repositori.RepositoryBazarSlot
 import com.example.bazarslot.bantuan.isEmailValid
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -26,13 +30,58 @@ class AuthViewModel(
         val loading: Boolean = false,
         val error: String? = null,
         val fieldErrors: Map<String, String> = emptyMap(),
+        /** null = sedang memeriksa, true = API sehat, false = API belum dapat dijangkau. */
+        val serverTerhubung: Boolean? = null,
     )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    private var jobPantauKoneksi: Job? = null
+
     fun clearError() {
         _state.update { it.copy(error = null, fieldErrors = emptyMap()) }
+    }
+
+    /**
+     * Memantau ketersediaan API selama layar Login terbuka. Begitu XAMPP/API
+     * dinyalakan, status otomatis berubah menjadi tersambung tanpa aksi pengguna.
+     */
+    fun pantauKoneksi() {
+        if (jobPantauKoneksi?.isActive == true) return
+        jobPantauKoneksi = viewModelScope.launch {
+            var gagalBeruntun = 0
+            while (isActive) {
+                val sehat = KonfigurasiApi.sinkronkanEndpoint()
+                if (sehat) {
+                    gagalBeruntun = 0
+                    _state.update { if (it.serverTerhubung == true) it else it.copy(serverTerhubung = true) }
+                    delay(JEDA_PANTAU_TERHUBUNG_MS)
+                } else {
+                    gagalBeruntun++
+                    // Jangan langsung menandai terputus bila sebelumnya tersambung;
+                    // satu pemeriksaan bisa gagal sesaat saat perangkat sibuk.
+                    val sebelumnya = _state.value.serverTerhubung
+                    if (sebelumnya != true || gagalBeruntun >= MAKS_GAGAL_BERUNTUN) {
+                        _state.update { if (it.serverTerhubung == false) it else it.copy(serverTerhubung = false) }
+                    }
+                    delay(JEDA_PANTAU_TERPUTUS_MS)
+                }
+            }
+        }
+    }
+
+    private suspend fun tungguServerAktif(): Boolean {
+        if (_state.value.serverTerhubung == true) return true
+        var percobaan = 0
+        while (percobaan < MAKS_PERCOBAAN_KONEKSI) {
+            val sehat = KonfigurasiApi.sinkronkanEndpoint()
+            _state.update { it.copy(serverTerhubung = sehat) }
+            if (sehat) return true
+            percobaan++
+            if (percobaan < MAKS_PERCOBAAN_KONEKSI) delay(JEDA_COBA_SAMBUNG_MS)
+        }
+        return false
     }
 
     /** Memeriksa sesi tersimpan saat Splash. onResult true bila pengguna masih masuk. */
@@ -75,6 +124,10 @@ class AuthViewModel(
         }
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, fieldErrors = emptyMap()) }
+            if (!tungguServerAktif()) {
+                _state.update { it.copy(loading = false, error = PESAN_KONEKSI_SERVER) }
+                return@launch
+            }
             when (val result = repo.login(trimmedEmail, password)) {
                 is ApiResult.Success -> {
                     val data = result.data
@@ -84,7 +137,7 @@ class AuthViewModel(
                         KonfigurasiApi.gson.toJson(data.user),
                     )
                     SessionManager.setUser(data.user)
-                    _state.update { it.copy(loading = false) }
+                    _state.update { it.copy(loading = false, serverTerhubung = true) }
                     Messenger.show("Selamat datang, ${data.user.nama}.")
                     onSuccess()
                 }
@@ -94,6 +147,7 @@ class AuthViewModel(
                             loading = false,
                             error = result.message,
                             fieldErrors = result.errors ?: emptyMap(),
+                            serverTerhubung = if (result.code == 0) false else it.serverTerhubung,
                         )
                     }
                 }
@@ -121,6 +175,10 @@ class AuthViewModel(
         }
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, fieldErrors = emptyMap()) }
+            if (!tungguServerAktif()) {
+                _state.update { it.copy(loading = false, error = PESAN_KONEKSI_SERVER) }
+                return@launch
+            }
             when (val result = repo.register(nama.trim(), email.trim(), password, noHp.trim(), namaUsaha.trim())) {
                 is ApiResult.Success -> {
                     _state.update { it.copy(loading = false) }
@@ -133,6 +191,7 @@ class AuthViewModel(
                             loading = false,
                             error = result.message,
                             fieldErrors = result.errors ?: emptyMap(),
+                            serverTerhubung = if (result.code == 0) false else it.serverTerhubung,
                         )
                     }
                 }
@@ -189,5 +248,10 @@ class AuthViewModel(
 
     private companion object {
         const val LOGOUT_TIMEOUT_MS = 8_000L
+        const val MAKS_PERCOBAAN_KONEKSI = 3
+        const val MAKS_GAGAL_BERUNTUN = 2
+        const val JEDA_COBA_SAMBUNG_MS = 1_000L
+        const val JEDA_PANTAU_TERHUBUNG_MS = 5_000L
+        const val JEDA_PANTAU_TERPUTUS_MS = 2_000L
     }
 }

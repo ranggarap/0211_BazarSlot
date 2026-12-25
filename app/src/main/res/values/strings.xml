@@ -494,4 +494,7 @@
     <string name="daftar_lapak">"Daftar Lapak"</string>
     <string name="form_lapak">"Form Lapak"</string>
     <string name="form_produk">"Form Produk"</string>
+    <string name="menghubungkan_ke_server">"Menghubungkan ke server..."</string>
+    <string name="server_terhubung">"Server API BazarSlot terhubung."</string>
+    <string name="server_belum_aktif">"Server API BazarSlot belum aktif. Aplikasi akan tersambung otomatis setelah XAMPP dinyalakan."</string>
 </resources>

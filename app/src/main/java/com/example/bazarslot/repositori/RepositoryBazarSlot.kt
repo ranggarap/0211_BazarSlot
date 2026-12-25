@@ -18,6 +18,8 @@ import com.example.bazarslot.modeldata.UserDto
 import com.example.bazarslot.apiservice.ServiceApiBazarSlot
 import com.example.bazarslot.apiservice.KonfigurasiApi
 import com.google.gson.JsonParseException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -26,6 +28,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.File
+
+const val PESAN_KONEKSI_SERVER =
+    "Tidak dapat terhubung ke server. Periksa koneksi dan pastikan API BazarSlot berjalan."
+
+private const val JEDA_RETRY_CEPAT_MS = 150L
+private const val JEDA_RETRY_LAMBAT_MS = 700L
 
 sealed interface ApiResult<out T> {
     data class Success<T>(val data: T, val message: String? = null, val meta: Meta? = null) : ApiResult<T>
@@ -52,29 +60,45 @@ class RepositoryBazarSlot(private val api: ServiceApiBazarSlot) {
     }
 
     private fun networkError(): ApiResult.Error = ApiResult.Error(
-        "Tidak dapat terhubung ke server. Periksa koneksi dan pastikan API BazarSlot berjalan.",
+        PESAN_KONEKSI_SERVER,
         null,
         0,
     )
 
-    private suspend fun <T> call(block: suspend () -> Response<ApiResponse<T>>): ApiResult<T> {
-        return try {
-            val response = block()
-            val body = response.body()
-            if (response.isSuccessful && body != null && body.success) {
-                @Suppress("UNCHECKED_CAST")
-                val data = (body.data ?: Unit) as T
-                ApiResult.Success(data, body.message, body.meta)
-            } else {
-                val parsed = parseError(response.errorBody()?.string())
-                ApiResult.Error(
-                    parsed?.message ?: body?.message ?: "Permintaan gagal (kode ${response.code()}).",
-                    parsed?.errors ?: body?.errors,
-                    response.code(),
-                )
+    /**
+     * Menjalankan permintaan dengan pemilihan ulang endpoint otomatis saat terjadi
+     * gangguan jaringan. `retry` menentukan berapa kali permintaan diulang setelah
+     * endpoint sehat ditemukan (dipakai untuk login, registrasi, dan pemeriksaan sesi).
+     */
+    private suspend fun <T> call(
+        retry: Int = 0,
+        block: suspend () -> Response<ApiResponse<T>>,
+    ): ApiResult<T> {
+        var percobaan = 0
+        while (true) {
+            try {
+                val response = block()
+                val body = response.body()
+                return if (response.isSuccessful && body != null && body.success) {
+                    @Suppress("UNCHECKED_CAST")
+                    val data = (body.data ?: Unit) as T
+                    ApiResult.Success(data, body.message, body.meta)
+                } else {
+                    val parsed = parseError(response.errorBody()?.string())
+                    ApiResult.Error(
+                        parsed?.message ?: body?.message ?: "Permintaan gagal (kode ${response.code()}).",
+                        parsed?.errors ?: body?.errors,
+                        response.code(),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                val tersambung = KonfigurasiApi.sinkronkanEndpoint()
+                if (percobaan >= retry) return networkError()
+                percobaan++
+                delay(if (tersambung) JEDA_RETRY_CEPAT_MS else JEDA_RETRY_LAMBAT_MS)
             }
-        } catch (_: Exception) {
-            networkError()
         }
     }
 
@@ -91,7 +115,10 @@ class RepositoryBazarSlot(private val api: ServiceApiBazarSlot) {
                     response.code(),
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
+            KonfigurasiApi.sinkronkanEndpoint()
             networkError()
         }
     }
@@ -109,7 +136,10 @@ class RepositoryBazarSlot(private val api: ServiceApiBazarSlot) {
                     response.code(),
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
+            KonfigurasiApi.sinkronkanEndpoint()
             networkError()
         }
     }
@@ -140,7 +170,7 @@ class RepositoryBazarSlot(private val api: ServiceApiBazarSlot) {
         password: String,
         noHp: String,
         namaUsaha: String,
-    ): ApiResult<UserDto> = call {
+    ): ApiResult<UserDto> = call(retry = 1) {
         api.register(
             mapOf(
                 "nama" to nama,
@@ -153,11 +183,11 @@ class RepositoryBazarSlot(private val api: ServiceApiBazarSlot) {
     }
 
     suspend fun login(email: String, password: String): ApiResult<LoginData> =
-        call { api.login(mapOf("email" to email, "password" to password)) }
+        call(retry = 2) { api.login(mapOf("email" to email, "password" to password)) }
 
     suspend fun logout(): ApiResult<Unit> = callUnit { api.logout() }
 
-    suspend fun me(): ApiResult<UserDto> = call { api.me() }
+    suspend fun me(): ApiResult<UserDto> = call(retry = 2) { api.me() }
 
     suspend fun updateMe(body: Map<String, Any?>): ApiResult<UserDto> = call { api.updateMe(body) }
 

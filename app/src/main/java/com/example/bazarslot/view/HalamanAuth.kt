@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,12 @@ import com.example.bazarslot.view.ErrorBanner
 import com.example.bazarslot.view.PasswordField
 import com.example.bazarslot.view.PrimaryActionButton
 import com.example.bazarslot.view.ScreenScaffold
+import com.example.bazarslot.ui.theme.AmberContainer
+import com.example.bazarslot.ui.theme.AmberOnContainer
+import com.example.bazarslot.ui.theme.GrayContainer
+import com.example.bazarslot.ui.theme.GrayOnContainer
+import com.example.bazarslot.ui.theme.GreenContainer
+import com.example.bazarslot.ui.theme.GreenOnContainer
 import com.example.bazarslot.viewmodel.appViewModel
 import com.example.bazarslot.viewmodel.AuthViewModel
 import kotlinx.coroutines.delay
@@ -114,6 +121,8 @@ fun LoginScreen(
     var email by remember(initialEmail) { mutableStateOf(initialEmail) }
     var password by remember { mutableStateOf("") }
 
+    LaunchedEffect(Unit) { vm.pantauKoneksi() }
+
     Box(modifier = Modifier.fillMaxSize()) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -135,7 +144,9 @@ fun LoginScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(dimensionResource(R.dimen.ukuran_20dp)))
+            Spacer(Modifier.height(dimensionResource(R.dimen.ukuran_12dp)))
+            StatusKoneksiServer(state.serverTerhubung)
+            Spacer(Modifier.height(dimensionResource(R.dimen.ukuran_16dp)))
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -238,6 +249,56 @@ fun LoginScreen(
             .navigationBarsPadding()
             .padding(dimensionResource(R.dimen.ukuran_12dp)),
     )
+    }
+}
+
+@Composable
+private fun StatusKoneksiServer(terhubung: Boolean?) {
+    val latar: Color
+    val warnaTeks: Color
+    val label: String
+    when (terhubung) {
+        true -> {
+            latar = GreenContainer
+            warnaTeks = GreenOnContainer
+            label = stringResource(R.string.server_terhubung)
+        }
+        false -> {
+            latar = AmberContainer
+            warnaTeks = AmberOnContainer
+            label = stringResource(R.string.server_belum_aktif)
+        }
+        null -> {
+            latar = GrayContainer
+            warnaTeks = GrayOnContainer
+            label = stringResource(R.string.menghubungkan_ke_server)
+        }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(dimensionResource(R.dimen.ukuran_10dp)),
+        color = latar,
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = dimensionResource(R.dimen.ukuran_12dp),
+                vertical = dimensionResource(R.dimen.ukuran_8dp),
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(dimensionResource(R.dimen.ukuran_8dp))
+                    .background(warnaTeks, CircleShape),
+            )
+            Spacer(Modifier.width(dimensionResource(R.dimen.ukuran_8dp)))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = warnaTeks,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
