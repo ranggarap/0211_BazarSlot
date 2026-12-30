@@ -642,7 +642,7 @@ Bagian C (ketentuan repositori), Bagian D (persyaratan minimal fitur), Bagian F 
 
 | Keterangan | Isi |
 |---|---|
-| **Nama** | Fadhilah Rangga |
+| **Nama** | Rangga Fadhilah  |
 | **NIM** | 20240140211 |
 | **Kelas** | C |
 | **Program Studi** | Teknologi Informasi |
