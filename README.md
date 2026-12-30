@@ -541,8 +541,7 @@ analisis kebutuhan hingga publikasi repositori dan pengujian akhir.
 ### 📅 Minggu 6 (24 – 30 Des 2026) — Publikasi Repositori & Perbaikan Koneksi
 
 - **Inisialisasi repositori Git**:
-  - `0211_BazarSlot` — **40 commit** di branch `main` (25 Des 2026, 02:30–22:00 WIB) dengan
-    jeda 30 menit antar commit: **1 commit** untuk seluruh file di luar `app/` (Gradle,
+  - `0211_BazarSlot` — **40 commit** di branch `main`**1 commit** untuk seluruh file di luar `app/` (Gradle,
     dokumentasi, README) dan **39 commit** yang hanya mengubah file di dalam `app/`.
   - `0211_API_BazarSlot` — **32 commit** di branch `main` (riwayat terpisah dari Android).
   - Kedua repositori dipublikasikan ke GitHub pada organisasi/akun `ranggarap`.
@@ -645,8 +644,8 @@ Bagian C (ketentuan repositori), Bagian D (persyaratan minimal fitur), Bagian F 
 |---|---|
 | **Nama** | Fadhilah Rangga |
 | **NIM** | 20240140211 |
-| **Kelas** | _\<diisi\>_ |
-| **Program Studi** | _\<diisi\>_ |
+| **Kelas** | C |
+| **Program Studi** | Teknologi Informasi |
 | **Mata Kuliah** | Pengembangan Aplikasi Mobile (PAM) 2026 |
 | **Dosen Pengampu** | _\<diisi\>_ |
 | **NIDN** | _\<diisi\>_ |
